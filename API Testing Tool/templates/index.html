@@ -1,0 +1,339 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI-Powered API Testing Tool</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+</head>
+<body>
+    <div class="container">
+        <header>
+            <div class="header-content">
+                <div class="logo-container">
+                    <svg class="logo-icon" viewBox="0 0 80 80" fill="none" xmlns="http://www.w3.org/2000/svg">
+                        <!-- Background circle -->
+                        <circle cx="40" cy="40" r="36" fill="white" opacity="0.15"/>
+                        <!-- Main API symbol -->
+                        <rect x="20" y="20" width="40" height="40" rx="6" fill="white" stroke="white" stroke-width="2"/>
+                        <!-- API endpoint indicators -->
+                        <circle cx="32" cy="28" r="3" fill="#0066cc"/>
+                        <circle cx="40" cy="28" r="3" fill="#0066cc"/>
+                        <circle cx="48" cy="28" r="3" fill="#0066cc"/>
+                        <!-- Data flow lines -->
+                        <path d="M28 40 L52 40" stroke="white" stroke-width="2.5" stroke-linecap="round"/>
+                        <path d="M32 36 L48 36" stroke="white" stroke-width="2" stroke-linecap="round" opacity="0.7"/>
+                        <path d="M32 44 L48 44" stroke="white" stroke-width="2" stroke-linecap="round" opacity="0.7"/>
+                        <!-- Success checkmark -->
+                        <circle cx="40" cy="52" r="8" fill="#00a651" stroke="white" stroke-width="2"/>
+                        <path d="M36 52 L39 55 L44 49" stroke="white" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+                    </svg>
+                </div>
+                <div class="header-text">
+                    <h1>API Testing Tool</h1>
+                    <p>Automatically generate and execute comprehensive test cases for any API</p>
+                </div>
+            </div>
+        </header>
+
+        <!-- Sticky Progress Status Bar -->
+        <div id="progressStatusBar" class="progress-status-bar" style="display: none;">
+            <div class="progress-header">
+                <div class="progress-info">
+                    <div class="progress-text">
+                        <div id="progressStatusTitle" class="progress-title">Processing...</div>
+                        <div id="progressStatusSubtitle" class="progress-subtitle">Initializing</div>
+                    </div>
+                </div>
+                <div class="progress-summary" id="progressSummary" style="display: none;">
+                    <span class="summary-badge summary-passed" id="summaryPassed">0 Passed</span>
+                    <span class="summary-badge summary-failed" id="summaryFailed">0 Failed</span>
+                    <span class="summary-badge summary-errors" id="summaryErrors">0 Errors</span>
+                </div>
+            </div>
+            <div class="progress-bar-container">
+                <div id="progressBar" class="progress-bar"></div>
+            </div>
+            <div id="progressDetails" class="progress-details"></div>
+        </div>
+
+        <div class="main-content">
+            <!-- API Details Form -->
+            <section class="card" id="apiFormSection">
+
+                <!-- Hidden field to store selected mode -->
+                <input type="hidden" id="testMode" name="testMode" value="generic">
+                <input type="hidden" id="selectedIntegration" name="selectedIntegration" value="">
+                
+                <!-- Import Method Tabs -->
+                <div class="import-tabs">
+                    <button type="button" class="tab-btn active" data-tab="manual">📝 Manual Entry</button>
+                    <button type="button" class="tab-btn" data-tab="curl">📋 Import cURL</button>
+                    <button type="button" class="tab-btn" data-tab="swagger">📄 Import Swagger/OpenAPI</button>
+                </div>
+                
+                <!-- Quick Import Section - cURL -->
+                <div id="curlImportSection" class="import-section" style="display: none;">
+                    <div class="form-group">
+                        <label for="curlInput">Paste cURL Command (from Postman, browser, etc.)</label>
+                        <textarea id="curlInput" rows="8" placeholder='curl -X POST "https://api.example.com/users" \
+-H "Content-Type: application/json" \
+-H "Authorization: Bearer your-token" \
+-d \'{"name":"John","email":"john@example.com"}\''></textarea>
+                        <small>Paste your cURL command here. We'll automatically extract all details.</small>
+                    </div>
+                    <button type="button" id="parseCurlBtn" class="btn btn-primary">🔍 Parse cURL</button>
+                    <div id="curlParseStatus" style="margin-top: 10px;"></div>
+                </div>
+                
+                <!-- Quick Import Section - Swagger/OpenAPI -->
+                <div id="swaggerImportSection" class="import-section" style="display: none;">
+                    <div class="form-group">
+                        <label for="swaggerInput">Paste Swagger/OpenAPI JSON</label>
+                        <textarea id="swaggerInput" rows="10" placeholder='{"openapi":"3.0.0","paths":{"/users":{"post":{"summary":"Create user",...}}}'></textarea>
+                        <small>Paste your Swagger/OpenAPI specification JSON here.</small>
+                    </div>
+                    <div class="form-group">
+                        <label for="swaggerPath">API Path (e.g., /users)</label>
+                        <input type="text" id="swaggerPath" placeholder="/users">
+                    </div>
+                    <div class="form-group">
+                        <label for="swaggerMethod">HTTP Method</label>
+                        <select id="swaggerMethod">
+                            <option value="">Select method...</option>
+                            <option value="GET">GET</option>
+                            <option value="POST">POST</option>
+                            <option value="PUT">PUT</option>
+                            <option value="PATCH">PATCH</option>
+                            <option value="DELETE">DELETE</option>
+                        </select>
+                    </div>
+                    <button type="button" id="parseSwaggerBtn" class="btn btn-primary">🔍 Parse Swagger</button>
+                    <div id="swaggerParseStatus" style="margin-top: 10px;"></div>
+                </div>
+                
+                <!-- Manual Entry Form -->
+                <form id="apiForm" class="manual-form">
+                    <div class="form-group">
+                        <label for="apiUrl">API URL <span class="required">*</span></label>
+                        <input type="url" id="apiUrl" name="url" placeholder="https://api.example.com/v1/users" required>
+                    </div>
+
+                    <div class="form-group" id="integrationGroup" style="display: none;">
+                        <label for="integration">Integration</label>
+                        <input type="text" id="integration" name="integration" readonly>
+                        <small>Integration type is set based on selected mode</small>
+                    </div>
+
+                    <div class="form-group" id="clientGroup" style="display: none;">
+                        <label for="client">Client <span class="required">*</span></label>
+                        <select id="client" name="client">
+                            <option value="">Select Client...</option>
+                            <option value="IH">IH</option>
+                            <option value="Embark">Embark</option>
+                            <option value="ARU">ARU</option>
+                            <option value="CFP">CFP</option>
+                            <option value="GPC">GPC</option>
+                        </select>
+                        <small>Client is required for integration testing</small>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="apiMethod">HTTP Method <span class="required">*</span></label>
+                        <select id="apiMethod" name="method" required>
+                            <option value="GET">GET</option>
+                            <option value="POST">POST</option>
+                            <option value="PUT">PUT</option>
+                            <option value="PATCH">PATCH</option>
+                            <option value="DELETE">DELETE</option>
+                        </select>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="apiDescription">API Description / Functionality</label>
+                        <textarea id="apiDescription" name="description" rows="4" placeholder="(Optional) Describe what this API does, its functionality, business logic, expected behavior, etc. This helps AI generate more accurate test cases.&#10;&#10;Example: This API creates a new user account. It validates email format, checks for duplicate emails, hashes the password, and stores user data in the database. It returns the created user object with an ID."></textarea>
+                        <small>Provide detailed information about what this API does, its purpose, expected inputs/outputs, business rules, validation rules, etc.</small>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="authType">Authentication Type</label>
+                        <select id="authType" name="auth_type">
+                            <option value="None">None</option>
+                            <option value="Bearer Token">Bearer Token</option>
+                            <option value="API Key">API Key</option>
+                            <option value="Basic Auth">Basic Auth</option>
+                        </select>
+                    </div>
+
+                    <div class="form-group" id="authFields" style="display: none;">
+                        <label for="authValue">Authentication Value</label>
+                        <input type="text" id="authValue" name="auth_value" placeholder="Token or API Key">
+                    </div>
+
+                    <div class="form-group">
+                        <label for="headers">Headers (JSON)</label>
+                        <textarea id="headers" name="headers" rows="4" placeholder='{"Content-Type": "application/json"}'></textarea>
+                        <small>Enter headers as JSON object</small>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="params">Query Parameters (JSON)</label>
+                        <textarea id="params" name="params" rows="3" placeholder='{"page": 1, "limit": 10}'></textarea>
+                        <small>Enter query parameters as JSON object</small>
+                    </div>
+
+                    <div class="form-group" id="bodyGroup" style="display: none;">
+                        <label for="requestBody">Request Body (JSON)</label>
+                        <textarea id="requestBody" name="body" rows="6" placeholder='{"name": "John", "email": "john@example.com"}'></textarea>
+                        <small>Enter request body as JSON object</small>
+                    </div>
+
+                    <div class="form-actions">
+                        <button type="button" id="generateTestsBtn" class="btn btn-primary">
+                            🧠 Generate Test Cases
+                        </button>
+                        <button type="button" id="generateAndExecuteBtn" class="btn btn-success">
+                            🚀 Generate & Execute Tests
+                        </button>
+                    </div>
+                </form>
+            </section>
+
+            <!-- Loading Indicator -->
+            <div id="loadingIndicator" class="loading" style="display: none;">
+                <div class="spinner"></div>
+                <p id="loadingText">Processing your request...</p>
+            </div>
+
+            <!-- Test Cases Section -->
+            <section class="card accordion-section" id="testCasesSection" style="display: none;">
+                <div class="accordion-header" onclick="toggleAccordion('testCasesSection')">
+                    <div class="accordion-title-group">
+                        <span class="accordion-icon" id="testCasesIcon">▼</span>
+                        <h2>Generated Test Cases</h2>
+                        <span class="test-count-badge" id="testCasesCount" style="display: none;">0 tests</span>
+                    </div>
+                    <button id="executeAllBtn" class="btn btn-success" onclick="event.stopPropagation();">▶ Execute All Tests</button>
+                </div>
+                <div class="accordion-content" id="testCasesContent">
+                    <!-- Test Cases Controls -->
+                    <div class="test-cases-controls">
+                        <div class="controls-left">
+                            <input type="text" id="testCasesSearch" placeholder="🔍 Search test cases..." class="search-input">
+                            <select id="testCasesFilter" class="filter-select">
+                                <option value="all">All Types</option>
+                                <option value="business_functionality">Business Functionality</option>
+                                <option value="functional">Functional</option>
+                                <option value="negative">Negative</option>
+                                <option value="boundary">Boundary</option>
+                                <option value="security">Security</option>
+                                <option value="performance">Performance</option>
+                                <option value="response_validation">Response Validation</option>
+                                <option value="input_validation">Input Validation</option>
+                                <option value="error_handling">Error Handling</option>
+                                <option value="data_persistence">Data Persistence</option>
+                                <option value="schema_validation">Schema Validation</option>
+                                <option value="integration">Integration</option>
+                            </select>
+                        </div>
+                        <div class="controls-right">
+                            <label class="view-toggle">
+                                <input type="radio" name="viewMode" value="grouped"> Grouped
+                            </label>
+                            <label class="view-toggle">
+                                <input type="radio" name="viewMode" value="list" checked> List
+                            </label>
+                        </div>
+                    </div>
+                    <div id="testCasesList"></div>
+                    <!-- Pagination -->
+                    <div class="pagination-container" id="testCasesPagination" style="display: none;">
+                        <div class="pagination-left">
+                            <select id="testCasesPerPage" class="pagination-dropdown">
+                                <option value="5">5</option>
+                                <option value="10" selected>10</option>
+                                <option value="15">15</option>
+                                <option value="20">20</option>
+                                <option value="25">25</option>
+                                <option value="50">50</option>
+                            </select>
+                            <span id="testCasesPageInfo" class="pagination-info">Showing rows 1 to 10 of 0</span>
+                        </div>
+                        <div class="pagination-right">
+                            <button id="prevPageBtn" class="pagination-btn">Prev</button>
+                            <div id="testCasesPageNumbers" class="page-numbers"></div>
+                            <button id="nextPageBtn" class="pagination-btn">Next</button>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Results Section -->
+            <section class="card accordion-section" id="resultsSection" style="display: none;">
+                <div class="accordion-header" onclick="toggleAccordion('resultsSection')">
+                    <div class="accordion-title-group">
+                        <span class="accordion-icon" id="resultsIcon">▼</span>
+                        <h2>Test Execution Results</h2>
+                        <div class="summary" id="summaryBadges">
+                            <span class="badge badge-success" id="passedCount">0 Passed</span>
+                            <span class="badge badge-danger" id="failedCount">0 Failed</span>
+                            <span class="badge badge-error" id="errorCount">0 Errors</span>
+                        </div>
+                    </div>
+                    <div style="display: flex; gap: 12px; align-items: center; flex-wrap: wrap;">
+                        <button id="downloadExcelBtn" class="btn btn-success" onclick="event.stopPropagation();">
+                            📥 Download Excel Report
+                        </button>
+                    </div>
+                </div>
+                <div class="accordion-content" id="resultsContent">
+                    <!-- Results Controls -->
+                    <div class="test-cases-controls">
+                        <div class="controls-left">
+                            <input type="text" id="resultsSearch" placeholder="🔍 Search results..." class="search-input">
+                            <select id="resultsFilter" class="filter-select">
+                                <option value="all">All Results</option>
+                                <option value="PASSED">Passed</option>
+                                <option value="FAILED">Failed</option>
+                                <option value="ERROR">Errors</option>
+                            </select>
+                        </div>
+                        <div class="controls-right">
+                            <label class="view-toggle">
+                                <input type="radio" name="resultsViewMode" value="grouped"> Grouped
+                            </label>
+                            <label class="view-toggle">
+                                <input type="radio" name="resultsViewMode" value="list" checked> List
+                            </label>
+                        </div>
+                    </div>
+                    <div id="resultsList"></div>
+                    <!-- Pagination -->
+                    <div class="pagination-container" id="resultsPagination" style="display: none;">
+                        <div class="pagination-left">
+                            <select id="resultsPerPage" class="pagination-dropdown">
+                                <option value="5">5</option>
+                                <option value="10" selected>10</option>
+                                <option value="15">15</option>
+                                <option value="20">20</option>
+                                <option value="25">25</option>
+                                <option value="50">50</option>
+                            </select>
+                            <span id="resultsPageInfo" class="pagination-info">Showing rows 1 to 10 of 0</span>
+                        </div>
+                        <div class="pagination-right">
+                            <button id="resultsPrevPageBtn" class="pagination-btn">Prev</button>
+                            <div id="resultsPageNumbers" class="page-numbers"></div>
+                            <button id="resultsNextPageBtn" class="pagination-btn">Next</button>
+                        </div>
+                    </div>
+                </div>
+            </section>
+        </div>
+    </div>
+
+    <script src="{{ url_for('static', filename='js/main.js') }}"></script>
+</body>
+</html>
+
